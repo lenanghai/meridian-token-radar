@@ -1,0 +1,138 @@
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDossier } from './vendor/makefun-board.ts';
+
+interface CliOpts {
+  input: string;
+  output: string;
+}
+
+function parseArgs(argv: string[]): CliOpts {
+  let input = '/input';
+  let output = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--input' && i + 1 < argv.length) {
+      input = argv[++i]!;
+    } else if (arg === '--output' && i + 1 < argv.length) {
+      output = argv[++i]!;
+    }
+  }
+  return { input, output };
+}
+
+function resolveSnapshotPath(inputArg: string): string {
+  const full = resolve(inputArg);
+  if (existsSync(full) && statSync(full).isDirectory()) {
+    return join(full, 'snapshot.json');
+  }
+  return full;
+}
+
+function validateBoard(board: any, snapshot: any): void {
+  const rows = board.rows;
+  if (!Array.isArray(rows) || rows.length < 100 || rows.length > 4000) {
+    throw new Error(`Invalid row count: ${Array.isArray(rows) ? rows.length : 'not array'}`);
+  }
+  const snapSlugs = new Set<string>(snapshot.protocols.map((p: any) => p.slug));
+  const seen = new Set<string>();
+  const uniqueVals = new Set<number>();
+  let prevVal = Infinity;
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (!snapSlugs.has(r.slug)) throw new Error(`Unknown slug: ${r.slug}`);
+    if (seen.has(r.slug)) throw new Error(`Duplicate slug: ${r.slug}`);
+    seen.add(r.slug);
+    if (r.rank !== i + 1) throw new Error(`Rank mismatch at ${i}: got ${r.rank}`);
+    if (!Number.isSafeInteger(r.implied_value_usd) || r.implied_value_usd <= 0 || r.implied_value_usd > 100_000_000_000_000) {
+      throw new Error(`Invalid implied_value_usd for ${r.slug}: ${r.implied_value_usd}`);
+    }
+    if (r.implied_value_usd > prevVal) {
+      throw new Error(`Non-monotonic implied_value_usd at rank ${r.rank}`);
+    }
+    prevVal = r.implied_value_usd;
+    uniqueVals.add(r.implied_value_usd);
+    if (!Array.isArray(r.farm_steps) || r.farm_steps.length < 3 || r.farm_steps.length > 12) {
+      throw new Error(`Invalid farm_steps count for ${r.slug}`);
+    }
+    for (const s of r.farm_steps) {
+      const t = typeof s === 'string' ? s.trim() : '';
+      if (t.length < 20 || t.length > 600) {
+        throw new Error(`Invalid farm_step length (${t.length}) for ${r.slug}`);
+      }
+    }
+  }
+  if (uniqueVals.size < 2) throw new Error('All implied values are identical');
+  for (const w of snapshot.watchlist) {
+    if (!seen.has(w)) throw new Error(`Missing watchlist slug: ${w}`);
+  }
+}
+
+function main(): void {
+  const { input, output } = parseArgs(process.argv.slice(2));
+  const rootDir = dirname(fileURLToPath(import.meta.url));
+  const snapPath = resolveSnapshotPath(input);
+  const outDir = resolve(output);
+
+  const snapshot = JSON.parse(readFileSync(snapPath, 'utf8'));
+  const require = createRequire(import.meta.url);
+  const RadarModel = require(join(rootDir, 'dashboard', 'model.js'));
+
+  const radar = RadarModel.buildRadar(snapshot);
+  validateBoard(radar, snapshot);
+
+  mkdirSync(outDir, { recursive: true });
+
+  const boardPayload = {
+    as_of: radar.meta.as_of,
+    floor_usd: radar.meta.floor_usd,
+    meta: radar.meta,
+    model_evidence: radar.model_evidence,
+    rows: radar.rows,
+  };
+  writeFileSync(join(outDir, 'board.json'), JSON.stringify(boardPayload, null, 2) + '\n', 'utf8');
+
+  const dashSrc = join(rootDir, 'dashboard');
+  const dashOut = join(outDir, 'dashboard');
+  rmSync(dashOut, { recursive: true, force: true });
+  cpSync(dashSrc, dashOut, { recursive: true });
+
+  // Guard: ensure no network URL slipped into dashboard assets
+  for (const name of ['index.html', 'app.css', 'model.js', 'app.js']) {
+    const body = readFileSync(join(dashOut, name), 'utf8');
+    if (/https?:\/\//i.test(body)) {
+      throw new Error(`Disallowed network URL detected in dashboard/${name}`);
+    }
+  }
+
+  const uiData = {
+    meta: radar.meta,
+    model_evidence: radar.model_evidence,
+    rows: radar.rows,
+    set_aside: radar.set_aside,
+    live_benchmarks: radar.live_benchmarks,
+    scatter_peers: radar.scatter_peers,
+  };
+  // Write data.js beside dashboard/ (in /output/data.js) so dashboard/ stays <64KB source-only for dossier.json
+  const dataJs = `window.__RADAR_DATA__ = ${JSON.stringify(uiData)};\n`;
+  writeFileSync(join(outDir, 'data.js'), dataJs, 'utf8');
+
+  const shotsSrc = join(rootDir, 'screenshots');
+  const shotsOut = join(outDir, 'screenshots');
+  if (existsSync(shotsSrc)) {
+    rmSync(shotsOut, { recursive: true, force: true });
+    cpSync(shotsSrc, shotsOut, { recursive: true });
+  }
+
+  const dossier = buildDossier(outDir, {
+    text_max_bytes: 65_536,
+    screenshots: { max: 4, max_bytes: 524_288 },
+    dashboard: { max_files: 400, max_bytes: 4_194_304 },
+  });
+  writeFileSync(join(outDir, 'dossier.json'), dossier);
+}
+
+main();
