@@ -1,27 +1,27 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meridian Token Radar — Pre-Token Valuation &amp; Farm Playbook</title><link rel="stylesheet" href="app.css"></head><body>
 <header class="hd"><div class="hd-in">
-  <div class="br"><svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="#0D7A5F" stroke-width="1.8"/><circle cx="14" cy="14" r="6.5" fill="none" stroke="#14181F" stroke-width="1.2" stroke-dasharray="2.5 2"/><line x1="14" y1="2" x2="14" y2="26" stroke="#DCD6CA"/><line x1="2" y1="14" x2="26" y2="14" stroke="#DCD6CA"/><circle cx="18.5" cy="9.5" r="2.6" fill="#0D7A5F"/></svg><div><h1 class="bt">MERIDIAN TOKEN RADAR</h1><p id="sub" class="bs">Loading...</p></div></div>
-  <nav class="tabs" role="tablist"><button class="tbtn on" data-tab="board" role="tab">Ranked Radar <span id="c-board" class="tc">0</span></button><button class="tbtn" data-tab="setaside" role="tab">Set Aside <span id="c-sa" class="tc">0</span></button><button class="tbtn" data-tab="live" role="tab">Live Peers <span id="c-live" class="tc">0</span></button><button class="tbtn" data-tab="evidence" role="tab">Model Evidence</button></nav>
+<div class="br"><svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="#0D7A5F" stroke-width="1.8"/><circle cx="14" cy="14" r="6.5" fill="none" stroke="#14181F" stroke-width="1.2" stroke-dasharray="2.5 2"/><line x1="14" y1="2" x2="14" y2="26" stroke="#DCD6CA"/><line x1="2" y1="14" x2="26" y2="14" stroke="#DCD6CA"/><circle cx="18.5" cy="9.5" r="2.6" fill="#0D7A5F"/></svg><div><h1 class="bt">MERIDIAN TOKEN RADAR</h1><p id="sub" class="bs">Loading...</p></div></div>
+<nav class="tabs" role="tablist"><button class="tbtn on" data-tab="board" role="tab">Ranked Radar <span id="c-board" class="tc">0</span></button><button class="tbtn" data-tab="setaside" role="tab">Set Aside <span id="c-sa" class="tc">0</span></button><button class="tbtn" data-tab="live" role="tab">Live Peers <span id="c-live" class="tc">0</span></button><button class="tbtn" data-tab="evidence" role="tab">Model Evidence</button></nav>
 </div></header>
 <main class="sh">
-  <section id="kpis" class="kpis"></section>
-  <section id="v-board">
-    <div class="tl">
-      <div class="row">
-        <input id="f-search" class="inp" type="search" placeholder="Search protocol, category, or chain...">
-        <select id="f-cohort" class="sel"><option value="all">All Ranked (178)</option><option value="watchlist">Watchlist &gt;=$50M (40)</option><option value="early">Early &lt;$50M (138)</option></select>
-        <select id="f-category" class="sel"><option value="all">All Categories</option></select>
-        <select id="f-chain" class="sel"><option value="all">All Chains</option></select>
-        <div class="seg"><button class="sbtn on" data-flow="all">All Flow</button><button class="sbtn" data-flow="inflow">Inflow &gt;0%</button><button class="sbtn" data-flow="outflow">Outflow &lt;0%</button></div>
-        <select id="f-odds" class="sel"><option value="all">All Odds</option><option value="High">High (&gt;=65%)</option><option value="Moderate">Moderate (40-64%)</option><option value="Early">Early (&lt;40%)</option></select>
-        <select id="f-sort" class="sel"><option value="rank">Sort: Implied Value</option><option value="tvl">Sort: TVL</option><option value="flow">Sort: 7d Flow</option><option value="odds">Sort: Token Odds</option><option value="ev">Sort: Odds-Wtd EV</option><option value="gas">Sort: Lowest Gas</option></select>
-      </div>
-      <div class="prow"><span class="plbl">Quick screens:</span><button class="pbtn" data-preset="early-inflow">Early &lt;$50M + Inflow</button><button class="pbtn" data-preset="high-odds-wl">Watchlist High-Odds</button><button class="pbtn" data-preset="low-gas">Sub-$3 Gas Farms</button><button id="f-reset" class="pbtn rst">Reset All</button><span id="fsum" class="fsum"></span></div>
-      <div id="chips" class="chips" hidden></div>
-    </div>
-    <div class="tcard"><table class="dt" id="btbl"><thead><tr><th class="crk" data-col="rank" data-l="#">#</th><th data-col="name" data-l="Protocol &amp; Execution">Protocol &amp; Execution</th><th data-col="category" data-l="Category">Category</th><th class="rn" data-col="tvl" data-l="TVL">TVL</th><th class="rn" data-col="flow" data-l="7d &Delta;">7d &Delta;</th><th data-col="rank" data-l="Implied Value (80% Band)">Implied Value (80% Band)</th><th data-col="odds" data-l="Launch Odds">Launch Odds</th><th data-col="gas" data-l="Farm Plan">Farm Plan</th></tr></thead><tbody id="btbody"></tbody></table></div>
-  </section>
-  <section id="v-setaside" hidden></section><section id="v-live" hidden></section><section id="v-evidence" hidden></section>
+<section id="kpis" class="kpis"></section>
+<section id="v-board">
+<div class="tl">
+<div class="row">
+<input id="f-search" class="inp" type="search" placeholder="Search protocol, category, or chain...">
+<select id="f-cohort" class="sel"><option value="all">All Ranked (178)</option><option value="watchlist">Watchlist &gt;=$50M (40)</option><option value="early">Early &lt;$50M (138)</option></select>
+<select id="f-category" class="sel"><option value="all">All Categories</option></select>
+<select id="f-chain" class="sel"><option value="all">All Chains</option></select>
+<div class="seg"><button class="sbtn on" data-flow="all">All Flow</button><button class="sbtn" data-flow="inflow">Inflow &gt;0%</button><button class="sbtn" data-flow="outflow">Outflow &lt;0%</button></div>
+<select id="f-odds" class="sel"><option value="all">All Odds</option><option value="High">High (&gt;=65%)</option><option value="Moderate">Moderate (40-64%)</option><option value="Early">Early (&lt;40%)</option></select>
+<select id="f-sort" class="sel"><option value="rank">Sort: Implied Value</option><option value="tvl">Sort: TVL</option><option value="flow">Sort: 7d Flow</option><option value="odds">Sort: Token Odds</option><option value="ev">Sort: Odds-Wtd EV</option><option value="gas">Sort: Lowest Gas</option></select>
+</div>
+<div class="prow"><span class="plbl">Quick screens:</span><button class="pbtn" data-preset="early-inflow">Early &lt;$50M + Inflow</button><button class="pbtn" data-preset="high-odds-wl">Watchlist High-Odds</button><button class="pbtn" data-preset="low-gas">Sub-$3 Gas Farms</button><button id="f-reset" class="pbtn rst">Reset All</button><span id="fsum" class="fsum"></span></div>
+<div id="chips" class="chips" hidden></div>
+</div>
+<div class="tcard"><table class="dt" id="btbl"><thead><tr><th class="crk" data-col="rank">#</th><th data-col="name">Protocol</th><th data-col="category">Category</th><th class="rn" data-col="tvl">TVL</th><th class="rn" data-col="flow">7d &Delta;</th><th data-col="rank">Implied Value (80% Band)</th><th data-col="odds">Launch Odds</th><th data-col="gas">Est. Gas &amp; Farm</th></tr></thead><tbody id="btbody"></tbody></table></div>
+</section>
+<section id="v-setaside" hidden></section><section id="v-live" hidden></section><section id="v-evidence" hidden></section>
 </main>
 <div id="dbd" class="dbd" hidden><article id="dsh" class="dsh" role="dialog" aria-modal="true"></article></div>
 <footer class="ft">Meridian Token Radar &middot; Offline analysis from sealed DefiLlama snapshot &middot; "Records no token" reflects DefiLlama metadata, not proof of absence.</footer>

@@ -132,6 +132,13 @@ function main(): void {
     screenshots: { max: 4, max_bytes: 524_288 },
     dashboard: { max_files: 400, max_bytes: 4_194_304 },
   });
+  if (dossier.length > 1_572_864) {
+    throw new Error(`Dossier exceeds 1.5 MiB cap: ${dossier.length} bytes`);
+  }
+  const parsedDossier = JSON.parse(Buffer.from(dossier).toString('utf8'));
+  if (parsedDossier.text.includes('[Cut at ')) {
+    throw new Error('Dossier source text was truncated; keep dashboard/ under 64 KB');
+  }
   writeFileSync(join(outDir, 'dossier.json'), dossier);
 }
 
