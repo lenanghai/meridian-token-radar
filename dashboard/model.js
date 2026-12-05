@@ -1,4 +1,4 @@
-/* Meridian v4 Engine */
+/* Meridian v5 Engine */
 (function(root){
 'use strict';
 const EXCL=new Set(['Bridge','Canonical Bridge','Liquid Staking','Liquid Restaking','Restaked BTC','CEX']);
@@ -21,14 +21,14 @@ const asOf=Date.parse(snap.as_of+'T00:00:00Z'),fl=snap.floor_usd,wl=new Set(snap
 for(const p of snap.protocols)if(p.gecko_id||p.symbol||p.mcap_usd>0){const k=p.slug.split('-')[0];if(k.length>=4&&(p.name.split(/\s+/)[0]||'').toLowerCase()===k&&!lB[k])lB[k]=`${p.name} (${p.symbol||p.gecko_id||'live'})`;}
 for(const p of snap.protocols){
 const hT=Boolean(p.gecko_id||p.symbol||p.mcap_usd>0),rs=excl(p),ms=p.listed_at?Date.parse(p.listed_at+'T00:00:00Z'):NaN,k=p.slug.includes('-')?p.slug.split('-')[0]:'',sib=!hT&&!wl.has(p.slug)&&k&&(p.name.split(/\s+/)[0]||'').toLowerCase()===k&&lB[k];
-const r={...p,category:p.category||'Uncategorized',chains:p.chains?p.chains.slice():[],age_days:isFinite(ms)?MX(0,RD((asOf-ms)/864e5)):null,why:rs,wl:wl.has(p.slug),cohort:''};
+const r={...p,category:p.category||'Uncategorized',chains:p.chains?[...p.chains]:[],age_days:isFinite(ms)?MX(0,RD((asOf-ms)/864e5)):null,why:rs,wl:wl.has(p.slug),cohort:''};
 if(hT){r.cohort='live';ct.live.push(r);if(!rs&&r.tvl_usd>0){oS.push({rec:r,y:1});if(r.mcap_usd>0)vP.push(r);}}
 else if(r.wl){r.cohort='watchlist';ct.watchlist.push(r);oS.push({rec:r,y:0});}
 else if(rs){r.cohort='excluded';ct.excluded.push(r);}
 else if(r.tvl_usd>=fl||sib){r.cohort='parent_inferred';r.why=r.tvl_usd>=fl?`Umbrella (${sib||'parentProtocol'}; >=$50M)`:`Live sibling: ${sib}`;ct.parent_inferred.push(r);}
 else{r.cohort='early';ct.early.push(r);oS.push({rec:r,y:0});}
 }
-return{as_of:snap.as_of,floor_usd:fl,total:snap.protocols.length,cohorts:ct,valuePeers:vP,oddsSamples:oS};
+return{as_of:snap.as_of,floor_usd:fl,total:snap.protocols.length,cohorts:ct,vP,oS};
 }
 
 function solve(A,b){
@@ -75,7 +75,7 @@ const stp=({res:_r,obj:_o,...r})=>r,mkA=(label,term,s,kept=true,gate='KEPT')=>({
 let cu={};const ablation=[mkB('Flat 0.25 * TVL','flat',(p)=>LG(MX(1,.25*p.tvl_usd))),mkB('Starter (0.25*TVL*g*age)','starter',(p)=>LG(MX(1,.25*p.tvl_usd*(1+cl(p.change_7d??0,-50,100)/200)*(.8+.4*MN(1,(p.age_days??180)/730))))),mkA('Unreg. OLS (5 Terms)','unreg',{catEB:1,age:1,growth:1,multi:1,unreg:1},false,'OVERFIT'),...[['Base OLS: ln(TVL)','base',{}],['+ Huber IRLS','huber',{huber:1}],['+ Category EB (k=8)','catEB',{catEB:1}],[`+ Ridge Age (${bP.lamA})`,'age',{age:1}],[`+ Ridge 7d (${bP.lamG})`,'growth',{growth:1}]].map(([l,t,d])=>{cu={...cu,...d};return mkA(l,t,cu);}),{label:`+ Multi-Chain (${bP.lamM})`,term:'multi',...stp(best),kept:true,gate:'KEPT'},mkA('+ Permuted Noise','noise',{...sp,noise:1},false,'REJECTED')];
 const fit=fitValFold(peers,sp),rnd=prng(0x4d524434),bS=[[],[],[],[],[]];
 for(let b=0;b<200;b++){const bf=fitValFold(Array.from({length:n},()=>peers[(rnd()*n)|0]),sp);[bf.beta[1],bf.catSd,bf.gamma[0]||0,bf.gamma[1]||0,bf.gamma[2]||0].forEach((v,k)=>bS[k].push(v));}
-const bootstrap=[['ln(TVL) b1',fit.beta[1]],['Cat EB SD',fit.catSd],['Age g_age',fit.gamma[0]],['7d Flow g_7d',fit.gamma[1]],['Chain g_ch',fit.gamma[2]]].map(([param,pt],k)=>{const s=bS[k].slice().sort((a,b)=>a-b),sg=pt>=0?1:-1;return{param,est:r4(pt),lo:r4(qnt(s,.05)),hi:r4(qnt(s,.95)),sp:r2((s.filter((v)=>v*sg>0).length/s.length)*100)};});
+const bootstrap=[['TVL Slope \u03b2\u2081',fit.beta[1]],['Category EB \u03c3',fit.catSd],['Tenure Ridge \u03b3',fit.gamma[0]],['7d Growth \u03b3',fit.gamma[1]],['Multi-Chain \u03b3',fit.gamma[2]]].map(([param,pt],k)=>{const s=bS[k].slice().sort((a,b)=>a-b),sg=pt>=0?1:-1;return{param,est:r4(pt),lo:r4(qnt(s,.05)),hi:r4(qnt(s,.95)),sp:r2((s.filter((v)=>v*sg>0).length/s.length)*100)};});
 const sR=best.res.slice().sort((a,b)=>a-b),q10=qnt(sR,.1),q90=qnt(sR,.9),cR=O();peers.forEach((p)=>{cR[p.category]=(cR[p.category]||0)+1;});
 return{beta:fit.beta.map(r4),rl:bP,bootstrap,q10:r4(q10),q90:r4(q90),nP:n,nTr:oTr.length,nTe:oTe.length,...stp(best),ablation,
 predict(rec){const o=fit.pr(rec),imp=cl(RD(EX(o.tot)),1,1e14);return{implied_value_usd:imp,p10:MX(1,RD(EX(o.tot+q10))),p90:MX(imp,RD(EX(o.tot+q90))),tvl_base_usd:MX(1,RD(EX(o.tL))),category_mult:r4(EX(o.cL)),growth_mult:r4(EX(o.gL)),maturity_mult:r4(EX(o.aL)),chain_mult:r4(EX(o.mL)),nP:cR[rec.category]||0};}};
@@ -140,11 +140,11 @@ return{ok:wl===c.watchlist&&m===rows.length&&ok&&(c.ranked+c.live+c.set_aside)==
 }
 
 function buildRadar(snap){
-const pt=partitionUniverse(snap),vM=fitValueModel(pt.valuePeers),oM=fitOddsModel(pt.oddsSamples),ct=pt.cohorts;
+const pt=partitionUniverse(snap),vM=fitValueModel(pt.vP),oM=fitOddsModel(pt.oS),ct=pt.cohorts;
 const rows=ct.watchlist.concat(ct.early).map((r)=>{const v=vM.predict(r),o=oM.predict(r),{gecko_id:_g,symbol:_s,mcap_usd:_m,why:_e,...b}=r;return{...b,rank:0,...v,op:o.op,ot:o.ot,od:o.od,...buildFarmPlan(r,v,o.op)};}).sort((a,b)=>b.implied_value_usd-a.implied_value_usd||b.tvl_usd-a.tvl_usd||(a.slug<b.slug?-1:1));
 const vC={'FARM NOW':0,'SIZE-CAPPED':0,'WAIT — 7D OUTFLOW':0,'GAS-GATED':0};rows.forEach((r,i)=>{r.rank=i+1;vC[r.verdict]=(vC[r.verdict]||0)+1;});
 const set_aside=ct.parent_inferred.concat(ct.excluded).sort((a,b)=>a.cohort!==b.cohort?(a.cohort==='parent_inferred'?-1:1):b.tvl_usd-a.tvl_usd);
-const{predict:_v,...value}=vM,{predict:_o,...odds}=oM,out={meta:{as_of:snap.as_of,floor_usd:snap.floor_usd,total_protocols:pt.total,counts:{watchlist:ct.watchlist.length,early:ct.early.length,ranked:rows.length,parent_inferred:ct.parent_inferred.length,excluded:ct.excluded.length,set_aside:set_aside.length,live:ct.live.length,live_valued:ct.live.filter((x)=>x.mcap_usd>0).length,live_peers:pt.valuePeers.length},verdicts:vC,qg:set_aside.filter((x)=>x.category!=='CEX').sort((a,b)=>b.tvl_usd-a.tvl_usd).filter((_,i)=>i<3||i===4).map((x)=>({name:x.name,tvl_usd:x.tvl_usd}))},model_evidence:{value,odds},rows,set_aside,live_benchmarks:ct.live.slice().sort((a,b)=>(b.mcap_usd||0)-(a.mcap_usd||0)||b.tvl_usd-a.tvl_usd),scatter_peers:pt.valuePeers.map((p)=>({slug:p.slug,category:p.category,tvl_usd:p.tvl_usd,mcap_usd:p.mcap_usd}))};
+const{predict:_v,...value}=vM,{predict:_o,...odds}=oM,sibs=ct.parent_inferred.filter((x)=>x.tvl_usd<snap.floor_usd).map((x)=>x.name),out={meta:{as_of:snap.as_of,floor_usd:snap.floor_usd,total_protocols:pt.total,counts:{watchlist:ct.watchlist.length,early:ct.early.length,ranked:rows.length,parent_inferred:ct.parent_inferred.length,excluded:ct.excluded.length,set_aside:set_aside.length,live:ct.live.length,live_valued:ct.live.filter((x)=>x.mcap_usd>0).length,live_peers:pt.vP.length},verdicts:vC,sibs,qg:set_aside.filter((x)=>x.category!=='CEX').sort((a,b)=>b.tvl_usd-a.tvl_usd).filter((_,i)=>i<3||i===4).map((x)=>({name:x.name,tvl_usd:x.tvl_usd}))},model_evidence:{value,odds},rows,set_aside,live_benchmarks:[...ct.live].sort((a,b)=>(b.mcap_usd||0)-(a.mcap_usd||0)||b.tvl_usd-a.tvl_usd),scatter_peers:pt.vP.map((p)=>({slug:p.slug,category:p.category,tvl_usd:p.tvl_usd,mcap_usd:p.mcap_usd}))};
 out.meta.self_check=verifyRadar(out);return out;
 }
 function recomputeSandbox(data,opts){

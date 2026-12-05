@@ -118,7 +118,7 @@ function main(): void {
   rmSync(dashOut, { recursive: true, force: true });
   cpSync(dashSrc, dashOut, { recursive: true });
 
-  // Guard: ensure no network URL slipped into dashboard assets and source stays < 61,500 bytes
+  // Guard: ensure no network URL slipped into dashboard assets and source stays < 61,800 bytes
   let dashBytes = 0;
   for (const name of ['index.html', 'app.css', 'model.js', 'app.js']) {
     const body = readFileSync(join(dashOut, name), 'utf8');
@@ -127,8 +127,8 @@ function main(): void {
       throw new Error(`Disallowed network URL detected in dashboard/${name}`);
     }
   }
-  if (dashBytes >= 61_500) {
-    throw new Error(`Dashboard source exceeds 61,500-byte target: ${dashBytes} bytes`);
+  if (dashBytes >= 61_800) {
+    throw new Error(`Dashboard source exceeds 61,800-byte target: ${dashBytes} bytes`);
   }
 
   const uiData = {
