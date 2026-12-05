@@ -64,6 +64,14 @@ function validateBoard(board: any, snapshot: any): void {
         throw new Error(`Invalid farm_step length (${t.length}) for ${r.slug}`);
       }
     }
+    for (const mk of ['tvl_base_usd', 'category_mult', 'growth_mult', 'maturity_mult', 'chain_mult', 'net_ev_usd', 'net_p10_usd', 'dollars_per_hr']) {
+      if (typeof r[mk] !== 'number' || !Number.isFinite(r[mk])) {
+        throw new Error(`Invalid numeric field ${mk} for ${r.slug}: ${r[mk]}`);
+      }
+    }
+    if (!['FARM NOW', 'SIZE-CAPPED', 'WAIT — 7D OUTFLOW', 'GAS-GATED'].includes(r.verdict)) {
+      throw new Error(`Invalid farm verdict for ${r.slug}: ${r.verdict}`);
+    }
   }
   if (uniqueVals.size < 2) throw new Error('All implied values are identical');
   for (const w of snapshot.watchlist) {
