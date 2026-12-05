@@ -63,6 +63,9 @@ function validateBoard(board: any, snapshot: any): void {
       if (t.length < 20 || t.length > 600) {
         throw new Error(`Invalid farm_step length (${t.length}) for ${r.slug}`);
       }
+      if (/\b(NaN|undefined|Infinity)\b/.test(t)) {
+        throw new Error(`Invalid token in farm_step for ${r.slug}: ${t}`);
+      }
     }
     for (const mk of ['tvl_base_usd', 'category_mult', 'growth_mult', 'maturity_mult', 'chain_mult', 'net_ev_usd', 'net_p10_usd', 'dollars_per_hr']) {
       if (typeof r[mk] !== 'number' || !Number.isFinite(r[mk])) {
@@ -76,6 +79,13 @@ function validateBoard(board: any, snapshot: any): void {
   if (uniqueVals.size < 2) throw new Error('All implied values are identical');
   for (const w of snapshot.watchlist) {
     if (!seen.has(w)) throw new Error(`Missing watchlist slug: ${w}`);
+  }
+  if (!board.meta?.self_check?.ok) {
+    throw new Error('Radar self-check failed: universe conservation or multiplicative value mismatch');
+  }
+  const boot = board.model_evidence?.value?.bootstrap;
+  if (!Array.isArray(boot) || boot.length < 5) {
+    throw new Error('Missing bootstrap parameter stability evidence');
   }
 }
 
@@ -108,12 +118,17 @@ function main(): void {
   rmSync(dashOut, { recursive: true, force: true });
   cpSync(dashSrc, dashOut, { recursive: true });
 
-  // Guard: ensure no network URL slipped into dashboard assets
+  // Guard: ensure no network URL slipped into dashboard assets and source stays < 61,500 bytes
+  let dashBytes = 0;
   for (const name of ['index.html', 'app.css', 'model.js', 'app.js']) {
     const body = readFileSync(join(dashOut, name), 'utf8');
+    dashBytes += Buffer.byteLength(body, 'utf8');
     if (/https?:\/\//i.test(body)) {
       throw new Error(`Disallowed network URL detected in dashboard/${name}`);
     }
+  }
+  if (dashBytes >= 61_500) {
+    throw new Error(`Dashboard source exceeds 61,500-byte target: ${dashBytes} bytes`);
   }
 
   const uiData = {
