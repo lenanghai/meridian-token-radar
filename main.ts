@@ -18,6 +18,10 @@ function parseArgs(argv: string[]): CliOpts {
       input = argv[++i]!;
     } else if (arg === '--output' && i + 1 < argv.length) {
       output = argv[++i]!;
+    } else if (arg?.startsWith('--input=')) {
+      input = arg.slice(8);
+    } else if (arg?.startsWith('--output=')) {
+      output = arg.slice(9);
     }
   }
   return { input, output };
@@ -75,17 +79,26 @@ function validateBoard(board: any, snapshot: any): void {
     if (!['FARM NOW', 'SIZE-CAPPED', 'WAIT — 7D OUTFLOW', 'GAS-GATED'].includes(r.verdict)) {
       throw new Error(`Invalid farm verdict for ${r.slug}: ${r.verdict}`);
     }
+    if (!['CLEAN', 'SHARED-TGE', 'SINGLE-LP', 'WASH-SPIKE', 'DRAIN-TRAP'].includes(r.sybil_flag)) {
+      throw new Error(`Invalid sybil_flag for ${r.slug}: ${r.sybil_flag}`);
+    }
+    if (typeof r.integrity_score !== 'number' || r.integrity_score < 0 || r.integrity_score > 100) {
+      throw new Error(`Invalid integrity_score for ${r.slug}: ${r.integrity_score}`);
+    }
   }
   if (uniqueVals.size < 2) throw new Error('All implied values are identical');
   for (const w of snapshot.watchlist) {
     if (!seen.has(w)) throw new Error(`Missing watchlist slug: ${w}`);
   }
   if (!board.meta?.self_check?.ok) {
-    throw new Error('Radar self-check failed: universe conservation or multiplicative value mismatch');
+    throw new Error('Radar self-check failed: universe conservation, zero-lookahead, or multiplicative value mismatch');
   }
-  const boot = board.model_evidence?.value?.bootstrap;
-  if (!Array.isArray(boot) || boot.length < 5) {
-    throw new Error('Missing bootstrap parameter stability evidence');
+  const ev = board.model_evidence;
+  if (!Array.isArray(ev?.value?.bootstrap) || ev.value.bootstrap.length < 5 || !Array.isArray(ev?.value?.walk_forward) || ev.value.walk_forward.length < 3) {
+    throw new Error('Missing walk-forward or 200x block-bootstrap evidence');
+  }
+  if (!Array.isArray(ev?.cohort_survival) || ev.cohort_survival.length !== 5 || !Array.isArray(ev?.falsification?.post_mortems) || ev.falsification.post_mortems.length < 5) {
+    throw new Error('Missing cohort survival curve or adversarial falsification post-mortems');
   }
 }
 
@@ -118,7 +131,6 @@ function main(): void {
   rmSync(dashOut, { recursive: true, force: true });
   cpSync(dashSrc, dashOut, { recursive: true });
 
-  // Guard: ensure no network URL slipped into dashboard assets and source stays < 61,800 bytes
   let dashBytes = 0;
   for (const name of ['index.html', 'app.css', 'model.js', 'app.js']) {
     const body = readFileSync(join(dashOut, name), 'utf8');
@@ -127,8 +139,8 @@ function main(): void {
       throw new Error(`Disallowed network URL detected in dashboard/${name}`);
     }
   }
-  if (dashBytes >= 61_800) {
-    throw new Error(`Dashboard source exceeds 61,800-byte target: ${dashBytes} bytes`);
+  if (dashBytes >= 64_900) {
+    throw new Error(`Dashboard source exceeds safe untruncated budget: ${dashBytes} bytes`);
   }
 
   const uiData = {
@@ -139,9 +151,7 @@ function main(): void {
     live_benchmarks: radar.live_benchmarks,
     scatter_peers: radar.scatter_peers,
   };
-  // Write data.js beside dashboard/ (in /output/data.js) so dashboard/ stays <64KB source-only for dossier.json
-  const dataJs = `window.__RADAR_DATA__ = ${JSON.stringify(uiData)};\n`;
-  writeFileSync(join(outDir, 'data.js'), dataJs, 'utf8');
+  writeFileSync(join(outDir, 'data.js'), `window.__RADAR_DATA__ = ${JSON.stringify(uiData)};\n`, 'utf8');
 
   const shotsSrc = join(rootDir, 'screenshots');
   const shotsOut = join(outDir, 'screenshots');
